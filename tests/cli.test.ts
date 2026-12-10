@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -99,4 +99,23 @@ test('matrix --check 校验通过并支持 base diff', () => {
 
 test('未知命令返回非零退出码', () => {
   assert.equal(quiet(() => main(['unknown-command'])), 1);
+});
+
+test('suggest --update-kb 对损坏 JSON 返回友好错误而非抛栈', () => {
+  const dir = tempDir();
+  const kbPath = join(dir, 'broken.json');
+  writeFileSync(kbPath, '{not-json', 'utf8');
+
+  let thrown: unknown;
+  const code = quiet(() => {
+    try {
+      return main(['suggest', 'fixtures/sample-project', '--update-kb', kbPath]);
+    } catch (error) {
+      thrown = error;
+      return -1;
+    }
+  });
+
+  assert.equal(thrown, undefined);
+  assert.equal(code, 1);
 });

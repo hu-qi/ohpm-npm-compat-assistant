@@ -173,8 +173,10 @@ export function analyzeProject(
   const warnings = [...dependencies.warnings, ...source.warnings];
   const harmonyVersion = options.harmonyVersion ?? '6.0.0';
 
+  const importCounts = new Map<string, number>();
   const dependencyFindings: DependencyFinding[] = dependencies.dependencies.map((dependency) => {
     const importCount = source.imports.filter((item) => isSamePackage(item.module, dependency.name)).length;
+    importCounts.set(dependency.name, importCount);
     const finding = evaluateDependency(
       dependency.name,
       dependency.version,
@@ -230,7 +232,7 @@ export function analyzeProject(
         reason: dependency.notes ?? 'No HarmonyOS compatible version found.',
         category: mapping?.category,
         priority: dependency.risk,
-        usageCount: dependency.usedInSource ? 1 : 0,
+        usageCount: importCounts.get(dependency.name) ?? 0,
       };
     });
 
