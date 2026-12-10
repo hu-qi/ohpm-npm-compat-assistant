@@ -1,0 +1,44 @@
+name: ohpm-suggest
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  suggest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Update OHPM replacement knowledge base
+        run: node dist/src/cli/index.js suggest fixtures/sample-project --update-kb src/knowledge/data/ohpm-replacements.json --json artifacts/ohpm-suggest.json
+
+      - name: Create or update pull request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: chore/ohpm-suggest
+          delete-branch: true
+          title: 'chore: 更新 OHPM 替代关系知识库'
+          commit-message: 'chore: 更新 OHPM 替代关系知识库'
+          body: |
+            自动扫描 `fixtures/sample-project` 并将新发现的替代关系增量写入 `src/knowledge/data/ohpm-replacements.json`。
+
+            该 PR 由 `ohpm-suggest` workflow 生成，合并前请人工复核新增映射。

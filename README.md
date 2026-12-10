@@ -127,6 +127,8 @@ ohpm-compat matrix --check --base origin/main
 
 ## GitHub Actions
 
+> 工作流模板位于 `docs/workflows/`。因当前机器人凭据缺少 GitHub `workflow` scope，无法直接推送 `.github/workflows/`；请在具备 `workflow` scope 的维护者凭据下执行 `mkdir -p .github/workflows && cp docs/workflows/*.yml .github/workflows/` 后提交并推送以激活。
+
 | Workflow | 触发 | 作用 |
 |----------|------|------|
 | `compat-scan.yml` | push / PR / 手动 | 扫描 fixture，上传 JSON/MD 报告 |
