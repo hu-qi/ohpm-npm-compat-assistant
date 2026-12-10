@@ -141,3 +141,31 @@ test('没有风险时 riskLevel 为 none', () => {
     },
   );
 });
+
+test('缺失库 usageCount 统计源码中的真实 import 次数', () => {
+  withProject(
+    {
+      'package.json': JSON.stringify({
+        name: 'usage-demo',
+        version: '1.0.0',
+        dependencies: { react: '^18.0.0', sharp: '^0.33.0' },
+      }),
+      'package-lock.json': JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          'node_modules/react': { version: '18.3.1' },
+          'node_modules/sharp': { version: '0.33.5' },
+        },
+      }),
+      'src/a.ts': "import react from 'react';\nreact;\n",
+      'src/b.ts': "import react from 'react';\nexport const value = react;\n",
+    },
+    (dir) => {
+      const report = analyzeProject(dir, { now: new Date('2026-10-30T00:00:00.000Z') }, { matrix, replacements });
+      const react = report.missingLibs.find((lib) => lib.name === 'react');
+      const sharp = report.missingLibs.find((lib) => lib.name === 'sharp');
+      assert.equal(react?.usageCount, 2);
+      assert.equal(sharp?.usageCount, 0);
+    },
+  );
+});

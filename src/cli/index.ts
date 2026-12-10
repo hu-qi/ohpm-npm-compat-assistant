@@ -132,7 +132,11 @@ function buildSuggestions(report: ScanReport): Suggestions {
 
 function loadReplacementFile(path: string): ReplacementFile {
   if (existsSync(path)) {
-    return JSON.parse(readFileSync(path, 'utf8')) as ReplacementFile;
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as ReplacementFile;
+    } catch (error) {
+      throw new Error(`知识库文件格式错误，无法解析 ${path}: ${(error as Error).message}`);
+    }
   }
   return {
     schemaVersion: '1.0.0',
@@ -171,8 +175,14 @@ function runSuggest(args: ParsedArgs): number {
 
   const updateKb = optionString(args, 'update-kb');
   if (updateKb) {
-    const base = loadReplacementFile(updateKb);
-    const merged = mergeKnowledgeBase(base, report);
+    let merged: ReturnType<typeof mergeKnowledgeBase>;
+    try {
+      const base = loadReplacementFile(updateKb);
+      merged = mergeKnowledgeBase(base, report);
+    } catch (error) {
+      console.error((error as Error).message);
+      return 1;
+    }
     writeJson(updateKb, merged.file);
     console.log(`知识库更新: ${updateKb} (+${merged.added} 条)`);
   }

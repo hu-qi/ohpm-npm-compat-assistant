@@ -301,7 +301,14 @@ function collectDynamicImports(
   visit(sourceFile);
 }
 
-export function scanSource(rootDir: string): SourceScanResult {
+function readSourceFile(file: string): string {
+  return readFileSync(file, 'utf8');
+}
+
+export function scanSource(
+  rootDir: string,
+  readText: (file: string) => string = readSourceFile,
+): SourceScanResult {
   const warnings: string[] = [];
   const files = collectFiles(rootDir, warnings);
   const imports: SourceImport[] = [];
@@ -309,7 +316,13 @@ export function scanSource(rootDir: string): SourceScanResult {
 
   for (const file of files) {
     const fileName = relativeFile(rootDir, file);
-    const content = readFileSync(file, 'utf8');
+    let content: string;
+    try {
+      content = readText(file);
+    } catch (error) {
+      warnings.push(`Cannot read source file ${fileName}: ${(error as Error).message}`);
+      continue;
+    }
     const sourceFile = ts.createSourceFile(
       fileName,
       content,

@@ -1,0 +1,57 @@
+name: api-matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/knowledge/data/api-matrix.json
+      - src/knowledge/**
+      - .github/workflows/api-matrix.yml
+  pull_request:
+    paths:
+      - src/knowledge/data/api-matrix.json
+      - src/knowledge/**
+      - .github/workflows/api-matrix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Validate compatibility matrix
+        run: node dist/src/cli/index.js matrix --check --json artifacts/matrix.json
+
+      - name: Diff matrix against base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          node dist/src/cli/index.js matrix --check --base "origin/$BASE_REF" --json artifacts/matrix.json
+
+      - name: Upload matrix check result
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-matrix-result
+          path: artifacts/matrix.json
+          if-no-files-found: error

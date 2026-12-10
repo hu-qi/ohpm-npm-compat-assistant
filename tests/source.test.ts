@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -117,6 +117,28 @@ test('跳过 node_modules 与 dist 目录', () => {
       assert.equal(result.sourceFiles, 1);
       assert.equal(result.imports.length, 1);
       assert.ok(result.apiUsages.every((usage) => usage.file === 'src/ok.ts'));
+    },
+  );
+});
+
+test('单个源文件读取失败时记录告警并继续扫描其他文件', () => {
+  withSource(
+    {
+      'src/broken.ts': "import fs from 'fs';\nfs.readFile('x');\n",
+      'src/ok.ts': "import path from 'path';\npath.join('a', 'b');\n",
+    },
+    (dir) => {
+      const result = scanSource(dir, (file) => {
+        if (file.endsWith('broken.ts')) {
+          throw new Error('EACCES: permission denied');
+        }
+        return readFileSync(file, 'utf8');
+      });
+
+      assert.equal(result.sourceFiles, 2);
+      assert.ok(result.warnings.some((warning) => warning.includes('src/broken.ts')));
+      assert.ok(result.apiUsages.some((usage) => usage.api === 'path.join'));
+      assert.ok(!result.apiUsages.some((usage) => usage.api === 'fs.readFile'));
     },
   );
 });
